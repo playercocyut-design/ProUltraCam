@@ -1,4 +1,9 @@
-package com.livecam.app
+        for (id in ids) {
+                        val chars = try {
+                                            manager.getCameraCharacteristics(id)
+                        } catch (e: Exception) {
+                                            continue
+                        }package com.livecam.app
 
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
@@ -31,13 +36,17 @@ object LensSelector {
         val report = StringBuilder()
         val ids = manager.cameraIdList
 
-        for (id in ids) {
-            val chars = try {
-                manager.getCameraCharacteristics(id)
-            } catch (e: Exception) {
-                continue
-            }
-            if (chars.get(CameraCharacteristics.LENS_FACING) != CameraCharacteristics.LENS_FACING_BACK) continue
+        val probeIds = (ids.toList() + (0..9).map { it.toString() }).distinct()
+                for (id in probeIds) {
+                                val hidden = !ids.contains(id)
+                                            val chars = try {
+                                                                manager.getCameraCharacteristics(id)
+                                            } catch (e: Exception) {
+                                                                if (hidden) report.append("• ID ").append(id).append(": tersembunyi, ditolak sistem\n")
+                                                                                continue
+                                            }
+                                            }
+                }
 
             val caps = chars.get(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES) ?: IntArray(0)
             val compatible = caps.contains(CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_BACKWARD_COMPATIBLE)
