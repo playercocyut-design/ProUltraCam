@@ -1,9 +1,4 @@
-        for (id in ids) {
-                        val chars = try {
-                                            manager.getCameraCharacteristics(id)
-                        } catch (e: Exception) {
-                                            continue
-                        }package com.livecam.app
+package com.livecam.app
 
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
@@ -25,6 +20,7 @@ data class LensSearch(val choice: LensChoice?, val report: String)
 
 /**
  * Mencari lensa ultrawide FISIK: lensa belakang dengan sudut pandang terlebar.
+ * Selain ID yang terdaftar, ID 0-9 juga dicoba (sebagian firmware menyembunyikan ID).
  * Tidak ada zoom digital sebagai pengganti.
  */
 object LensSelector {
@@ -34,19 +30,30 @@ object LensSelector {
     fun find(manager: CameraManager): LensSearch {
         val candidates = ArrayList<LensChoice>()
         val report = StringBuilder()
-        val ids = manager.cameraIdList
+        val listed = manager.cameraIdList
+        val probeIds = (listed.toList() + (0..9).map { it.toString() }).distinct()
 
-        val probeIds = (ids.toList() + (0..9).map { it.toString() }).distinct()
-                for (id in probeIds) {
-                                val hidden = !ids.contains(id)
-                                            val chars = try {
-                                                                manager.getCameraCharacteristics(id)
-                                            } catch (e: Exception) {
-                                                                if (hidden) report.append("• ID ").append(id).append(": tersembunyi, ditolak sistem\n")
-                                                                                continue
-                                            }
-                                            }
+        report.append("ID terdaftar resmi: ")
+            .append(if (listed.isEmpty()) "(kosong)" else listed.joinToString(", "))
+            .append('\n')
+
+        for (id in probeIds) {
+            val hidden = !listed.contains(id)
+            val chars = try {
+                manager.getCameraCharacteristics(id)
+            } catch (e: Exception) {
+                if (hidden) {
+                    report.append("• ID ").append(id).append(" (tersembunyi): ditolak sistem\n")
                 }
+                continue
+            }
+
+            val tag = if (hidden) " (tersembunyi, DITERIMA)" else ""
+            val facing = chars.get(CameraCharacteristics.LENS_FACING)
+            if (facing != CameraCharacteristics.LENS_FACING_BACK) {
+                report.append("• ID ").append(id).append(tag).append(": bukan kamera belakang\n")
+                continue
+            }
 
             val caps = chars.get(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES) ?: IntArray(0)
             val compatible = caps.contains(CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_BACKWARD_COMPATIBLE)
@@ -55,11 +62,12 @@ object LensSelector {
             if (compatible && eq != null) {
                 candidates.add(LensChoice(id, null, chars, chars, eq.first, eq.second))
             }
-            report.append("• ID ").append(id).append(": ").append(describe(eq, compatible)).append('\n')
+            report.append("• ID ").append(id).append(tag).append(": ")
+                .append(describe(eq, compatible)).append('\n')
 
             if (caps.contains(CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_LOGICAL_MULTI_CAMERA)) {
                 for (pid in chars.physicalCameraIds) {
-                    if (ids.contains(pid)) continue
+                    if (probeIds.contains(pid)) continue
                     val pc = try {
                         manager.getCameraCharacteristics(pid)
                     } catch (e: Exception) {
