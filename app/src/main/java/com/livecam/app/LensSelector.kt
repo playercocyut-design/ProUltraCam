@@ -19,8 +19,9 @@ data class LensChoice(
 data class LensSearch(val choice: LensChoice?, val report: String)
 
 /**
- * Mencari lensa ultrawide FISIK: lensa belakang dengan sudut pandang terlebar.
- * Selain ID yang terdaftar, ID 0-9 juga dicoba (sebagian firmware menyembunyikan ID).
+ * Mencari lensa ultrawide FISIK: kamera non-depan dengan sudut pandang terlebar.
+ * Label arah (belakang/eksternal/tidak diketahui) tidak dipercaya mentah karena
+ * firmware Samsung sering memberi label aneh pada lensa tambahan.
  * Tidak ada zoom digital sebagai pengganti.
  */
 object LensSelector {
@@ -48,24 +49,27 @@ object LensSelector {
                 continue
             }
 
-            val tag = if (hidden) " (tersembunyi, DITERIMA)" else ""
             val facing = chars.get(CameraCharacteristics.LENS_FACING)
-            if (facing != CameraCharacteristics.LENS_FACING_BACK) {
-                report.append("• ID ").append(id).append(tag).append(": bukan kamera belakang\n")
-                continue
-            }
-
             val caps = chars.get(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES) ?: IntArray(0)
             val compatible = caps.contains(CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_BACKWARD_COMPATIBLE)
             val eq = equivalent(chars)
+            val flash = chars.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+            val isFront = facing == CameraCharacteristics.LENS_FACING_FRONT
 
-            if (compatible && eq != null) {
+            report.append("• ID ").append(id)
+                .append(if (hidden) " (tersembunyi, DITERIMA)" else "")
+                .append(" [").append(facingLabel(facing)).append("]: ")
+                .append(describe(eq, compatible))
+                .append(if (flash) ", ada flash" else ", tanpa flash")
+                .append('\n')
+
+            if (!isFront && compatible && eq != null) {
                 candidates.add(LensChoice(id, null, chars, chars, eq.first, eq.second))
             }
-            report.append("• ID ").append(id).append(tag).append(": ")
-                .append(describe(eq, compatible)).append('\n')
 
-            if (caps.contains(CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_LOGICAL_MULTI_CAMERA)) {
+            if (!isFront &&
+                caps.contains(CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_LOGICAL_MULTI_CAMERA)
+            ) {
                 for (pid in chars.physicalCameraIds) {
                     if (probeIds.contains(pid)) continue
                     val pc = try {
@@ -90,6 +94,14 @@ object LensSelector {
                 (reference != null && widest.equiv35mm <= reference.equiv35mm * 0.7f)
             )
         return LensSearch(if (isUltrawide) widest else null, report.toString())
+    }
+
+    private fun facingLabel(facing: Int?): String = when (facing) {
+        CameraCharacteristics.LENS_FACING_FRONT -> "depan"
+        CameraCharacteristics.LENS_FACING_BACK -> "belakang"
+        CameraCharacteristics.LENS_FACING_EXTERNAL -> "eksternal"
+        null -> "arah tidak diketahui"
+        else -> "arah kode $facing"
     }
 
     /** Pair(setara-mm-35, FOV diagonal derajat) */
