@@ -13,16 +13,16 @@ data class LensChoice(
     val openChars: CameraCharacteristics,
     val lensChars: CameraCharacteristics,
     val equiv35mm: Float,
-    val fovDeg: Float
+    val fovDeg: Float,
+    val isUltrawide: Boolean = true
 )
 
 data class LensSearch(val choice: LensChoice?, val report: String)
 
 /**
  * Mencari lensa ultrawide FISIK: kamera non-depan dengan sudut pandang terlebar.
- * Label arah (belakang/eksternal/tidak diketahui) tidak dipercaya mentah karena
- * firmware Samsung sering memberi label aneh pada lensa tambahan.
- * Tidak ada zoom digital sebagai pengganti.
+ * Bila tidak ada (seperti di Galaxy A32), kembali ke lensa utama dalam MODE UJI
+ * dan diberi label jelas "bukan ultrawide". Tidak pernah memakai zoom digital.
  */
 object LensSelector {
     private const val FULL_FRAME_DIAG_MM = 43.27f
@@ -93,7 +93,12 @@ object LensSelector {
             widest.equiv35mm <= ULTRAWIDE_MAX_EQUIV_MM ||
                 (reference != null && widest.equiv35mm <= reference.equiv35mm * 0.7f)
             )
-        return LensSearch(if (isUltrawide) widest else null, report.toString())
+
+        if (isUltrawide) return LensSearch(widest, report.toString())
+
+        // MODE UJI: lensa utama, ditandai jelas BUKAN ultrawide.
+        val main = reference ?: candidates.firstOrNull()
+        return LensSearch(main?.copy(isUltrawide = false), report.toString())
     }
 
     private fun facingLabel(facing: Int?): String = when (facing) {
