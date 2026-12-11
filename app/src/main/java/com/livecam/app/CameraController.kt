@@ -227,7 +227,8 @@ class CameraController(
                     session = s
                     try {
                         s.setRepeatingRequest(buildRecordRequest(false, false), null, handler)
-                        var msg = "Siap • ultrawide ${choice.fovDeg.toInt()}° • foto ${size.width}x${size.height}"
+                                                var msg = (if (choice.isUltrawide) "Siap • ultrawide" else "MODE UJI • lensa utama (BUKAN ultrawide)") +
+                            " ${choice.fovDeg.toInt()}° • foto ${size.width}x${size.height}"
                         if (!flashViaRequest && flashCameraId == null) {
                             msg += "\nPERINGATAN: LED flash tidak ditemukan, kedipan tidak akan terjadi."
                         }
